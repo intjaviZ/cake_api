@@ -11,6 +11,21 @@ interface JwtPayload {
   exp: number;
 }
 
+const verifyAndDecodeToken = (token: string): { id: number; rol: Rol } => {
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    return {
+      id: Number(decoded.sub),
+      rol: decoded.rol,
+    };
+  } catch (err) {
+    if (err instanceof TokenExpiredError) {
+      throw new AppError(401, 'TOKEN_EXPIRADO', 'El token ha expirado. Inicia sesión de nuevo.');
+    }
+    throw new AppError(401, 'TOKEN_INVALIDO', 'El token proporcionado es inválido.');
+  }
+};
+
 export const authenticateJWT = (req: Request, _res: Response, next: NextFunction): void => {
   const authHeader = req.headers.authorization;
 
@@ -18,22 +33,30 @@ export const authenticateJWT = (req: Request, _res: Response, next: NextFunction
     return next(new AppError(401, 'TOKEN_REQUERIDO', 'Se requiere un token de autenticación.'));
   }
 
-  const token = authHeader.split(' ')[1];
-
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
-    req.user = {
-      id: Number(decoded.sub),
-      rol: decoded.rol,
-    };
+    req.user = verifyAndDecodeToken(authHeader.split(' ')[1]);
     next();
   } catch (err) {
-    if (err instanceof TokenExpiredError) {
-      return next(
-        new AppError(401, 'TOKEN_EXPIRADO', 'El token ha expirado. Inicia sesión de nuevo.')
-      );
-    }
+    next(err);
+  }
+};
+
+export const optionalAuthenticateJWT = (req: Request, _res: Response, next: NextFunction): void => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader) {
+    return next();
+  }
+
+  if (!authHeader.startsWith('Bearer ')) {
     return next(new AppError(401, 'TOKEN_INVALIDO', 'El token proporcionado es inválido.'));
+  }
+
+  try {
+    req.user = verifyAndDecodeToken(authHeader.split(' ')[1]);
+    next();
+  } catch (err) {
+    next(err);
   }
 };
 

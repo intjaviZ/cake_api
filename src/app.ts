@@ -4,6 +4,8 @@ import authRoutes from './modules/auth/auth.routes';
 import catalogoRoutes from './modules/catalogo/catalogo.routes';
 import pedidosRoutes from './modules/pedidos/pedidos.routes';
 import reportesRoutes from './modules/reportes/reportes.routes';
+import imagenesRoutes from './modules/imagenes/imagenes.routes';
+import publicacionesRoutes from './modules/publicaciones/publicaciones.routes';
 import { errorHandler } from './shared/middlewares/error.middleware';
 
 const app = express();
@@ -16,6 +18,8 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1', catalogoRoutes);
 app.use('/api/v1/pedidos', pedidosRoutes);
 app.use('/api/v1/reportes', reportesRoutes);
+app.use('/api/v1/imagenes', imagenesRoutes);
+app.use('/api/v1/publicaciones', publicacionesRoutes);
 
 // Middleware global de errores (siempre al final)
 app.use(errorHandler);

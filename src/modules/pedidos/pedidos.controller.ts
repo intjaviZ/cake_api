@@ -32,6 +32,32 @@ export class PedidosController {
     }
   };
 
+  cotizar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.pedidosService.cotizarPedido(req.params.id, req.body);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  aceptarCotizacion = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const result = await this.pedidosService.aceptarCotizacion(
+        req.params.id,
+        req.user!,
+        req.body
+      );
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   pagar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const result = await this.pedidosService.pagarPedido(req.params.id, req.body);

@@ -37,6 +37,11 @@ export class CatalogoService {
       dedicatoria_max_caracteres: 50,
       margen_minimo_entrega_horas: 48,
       metodos_pago: ['EFECTIVO_FISICO'],
+      tipos_entrega: ['RECOGER_EN_LOCAL', 'DOMICILIO'],
+      imagenes: {
+        formatos_permitidos: ['image/jpeg', 'image/png', 'image/webp'],
+        tamano_maximo_bytes: 5242880,
+      },
     };
   }
 }

@@ -5,6 +5,13 @@ export interface IPedidosRepository {
   create(data: CreatePedidoPersistenceInput): Promise<any>;
   findByIdWithDetails(id: number): Promise<any | null>;
   findManyPaginated(filters: ListPedidosQueryDTO): Promise<{ pedidos: any[]; total: number }>;
+  registrarCotizacion(
+    id: number,
+    precioFinal: number,
+    notasCotizacion: string | null,
+    fechaCotizacion: Date
+  ): Promise<any>;
+  aceptarCotizacion(id: number): Promise<any>;
   registrarPago(id: number, montoRecibido: number, fechaPago: Date): Promise<any>;
   registrarEntrega(id: number, fechaEntregaReal: Date): Promise<any>;
   registrarCancelacion(
@@ -24,14 +31,29 @@ export class PrismaPedidosRepository implements IPedidosRepository {
         cliente_id: data.cliente_id,
         fecha_creacion: data.fecha_creacion,
         fecha_entrega_esperada: data.fecha_entrega_esperada,
-        estado: EstadoPedido.ORDENADO,
+        estado: data.estado,
         total_estimado: data.total_estimado,
         metodo_pago: 'EFECTIVO_FISICO',
+        tipo_entrega: data.tipo_entrega,
         notas_entrega: data.notas_entrega,
+        ...(data.direccion_entrega
+          ? {
+              direccion_entrega: {
+                create: {
+                  direccion: data.direccion_entrega.direccion,
+                  referencias: data.direccion_entrega.referencias,
+                  latitud: data.direccion_entrega.latitud,
+                  longitud: data.direccion_entrega.longitud,
+                },
+              },
+            }
+          : {}),
         items: {
           create: data.items.map((item) => ({
             pastel_catalogo_id: item.pastel_catalogo_id,
             relleno_id: item.relleno_id,
+            publicacion_id: item.publicacion_id,
+            imagen_referencia_id: item.imagen_referencia_id,
             porciones_totales: item.porciones_totales,
             color_primario: item.color_primario,
             color_secundario: item.color_secundario,
@@ -47,6 +69,7 @@ export class PrismaPedidosRepository implements IPedidosRepository {
         },
       },
       include: {
+        direccion_entrega: true,
         items: {
           include: {
             distribucion: true,
@@ -63,10 +86,12 @@ export class PrismaPedidosRepository implements IPedidosRepository {
         cliente: {
           select: { id: true, nombre: true, telefono: true },
         },
+        direccion_entrega: true,
         items: {
           include: {
             pastel: { select: { nombre: true } },
             relleno: { select: { nombre: true } },
+            publicacion: { select: { titulo: true } },
             distribucion: true,
           },
         },
@@ -83,6 +108,10 @@ export class PrismaPedidosRepository implements IPedidosRepository {
 
     if (filters.estado) {
       where.estado = filters.estado;
+    }
+
+    if (filters.tipo_entrega) {
+      where.tipo_entrega = filters.tipo_entrega;
     }
 
     if (filters.fecha_desde || filters.fecha_hasta) {
@@ -112,6 +141,32 @@ export class PrismaPedidosRepository implements IPedidosRepository {
     ]);
 
     return { pedidos, total };
+  }
+
+  async registrarCotizacion(
+    id: number,
+    precioFinal: number,
+    notasCotizacion: string | null,
+    fechaCotizacion: Date
+  ) {
+    return this.prisma.pedido.update({
+      where: { id },
+      data: {
+        estado: EstadoPedido.COTIZADO,
+        total_estimado: precioFinal,
+        notas_cotizacion: notasCotizacion,
+        fecha_cotizacion: fechaCotizacion,
+      },
+    });
+  }
+
+  async aceptarCotizacion(id: number) {
+    return this.prisma.pedido.update({
+      where: { id },
+      data: {
+        estado: EstadoPedido.ORDENADO,
+      },
+    });
   }
 
   async registrarPago(id: number, montoRecibido: number, fechaPago: Date) {

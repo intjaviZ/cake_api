@@ -100,6 +100,26 @@ export class ReportesService {
 
     if (agrupar_por === 'pastel') {
       for (const p of pedidos) {
+        const itemsSinPrecio = p.items.filter((it: any) => it.precio_unitario === null);
+        let montoRestantePorPorcion = 0;
+
+        if (itemsSinPrecio.length > 0) {
+          const sumaConPrecio = p.items.reduce(
+            (acc: number, it: any) =>
+              it.precio_unitario !== null
+                ? acc + Number(it.precio_unitario) * it.porciones_totales
+                : acc,
+            0
+          );
+          const totalPorcionesSinPrecio = itemsSinPrecio.reduce(
+            (acc: number, it: any) => acc + it.porciones_totales,
+            0
+          );
+          const montoRestante = Math.max(0, Number(p.total_estimado ?? 0) - sumaConPrecio);
+          montoRestantePorPorcion =
+            totalPorcionesSinPrecio > 0 ? montoRestante / totalPorcionesSinPrecio : 0;
+        }
+
         for (const it of p.items) {
           const key = String(it.pastel_catalogo_id);
           if (!gruposMap.has(key)) {
@@ -112,7 +132,11 @@ export class ReportesService {
             });
           }
           const grp = gruposMap.get(key);
-          grp.total_ventas += Number(it.precio_unitario) * it.porciones_totales;
+          const ventaItem =
+            it.precio_unitario !== null
+              ? Number(it.precio_unitario) * it.porciones_totales
+              : montoRestantePorPorcion * it.porciones_totales;
+          grp.total_ventas += ventaItem;
           grp.pedidosSet.add(p.id);
           grp.total_porciones += it.porciones_totales;
         }

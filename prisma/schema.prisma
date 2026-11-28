@@ -31,15 +31,20 @@ enum PropositoImagen {
   PUBLICACION
 }
 
+enum PlataformaDispositivo {
+  ANDROID
+}
+
 model Usuario {
-  id       Int      @id @default(autoincrement())
-  nombre   String   @db.VarChar(120)
-  telefono String   @db.VarChar(20)
-  email    String   @unique @db.VarChar(150)
-  password String   @db.VarChar(255)
-  rol      Rol      @default(CLIENTE)
-  pedidos  Pedido[]
-  imagenes Imagen[]
+  id          Int                   @id @default(autoincrement())
+  nombre      String                @db.VarChar(120)
+  telefono    String                @db.VarChar(20)
+  email       String                @unique @db.VarChar(150)
+  password    String                @db.VarChar(255)
+  rol         Rol                   @default(CLIENTE)
+  pedidos     Pedido[]
+  imagenes    Imagen[]
+  dispositivos DispositivoUsuario[]
 
   @@map("usuarios")
 }
@@ -190,4 +195,17 @@ model DistribucionTorta {
 
   @@index([item_pedido_id])
   @@map("distribuciones_torta")
+}
+
+model DispositivoUsuario {
+  id                  Int                   @id @default(autoincrement())
+  usuario_id          Int
+  token               String                @unique @db.VarChar(768)
+  plataforma          PlataformaDispositivo @default(ANDROID)
+  fecha_actualizacion DateTime              @updatedAt
+
+  usuario             Usuario               @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+
+  @@index([usuario_id])
+  @@map("dispositivos_usuario")
 }

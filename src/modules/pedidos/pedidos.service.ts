@@ -1,4 +1,5 @@
 import { EstadoPedido, PropositoImagen, Rol, TipoEntrega } from '@prisma/client';
+import { pedidosEvents } from './pedidos.events';
 import { IPedidosRepository } from './pedidos.repository';
 import { ICatalogoRepository } from '../catalogo/catalogo.repository';
 import { IPublicacionesRepository } from '../publicaciones/publicaciones.repository';
@@ -9,6 +10,12 @@ import {
   ItemPedidoInputDTO,
 } from './pedidos.dto';
 import { AppError } from '../../shared/errors/AppError';
+import { inicializarFirebase } from '../../config/firebase';
+import { NotificacionesService } from '../notificaciones/notificaciones.service';
+import { registrarListenersNotificaciones } from '../notificaciones/pedidos-notificaciones.listener';
+
+inicializarFirebase();
+registrarListenersNotificaciones(new NotificacionesService());
 
 export class PedidosService {
   constructor(
@@ -16,7 +23,7 @@ export class PedidosService {
     private readonly catalogoRepo: ICatalogoRepository,
     private readonly publicacionesRepo: IPublicacionesRepository,
     private readonly imagenesRepo: IImagenesRepository
-  ) {}
+  ) { }
 
   private formatIsoUtc(date: Date): string {
     return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -660,6 +667,8 @@ export class PedidosService {
       items: itemsProcesados,
     });
 
+    pedidosEvents.emit('pedido.creado', { pedidoId: pedidoCreado.id, estado: pedidoCreado.estado });
+
     return {
       id: pedidoCreado.id,
       cliente_id: pedidoCreado.cliente_id,
@@ -986,6 +995,12 @@ export class PedidosService {
       fechaCotizacion
     );
 
+    pedidosEvents.emit('pedido.cotizado', {
+      pedidoId: actualizado.id,
+      clienteId: actualizado.cliente_id,
+      totalEstimado: Number(actualizado.total_estimado), // Number(): si Prisma lo devuelve como Decimal
+    });
+
     return {
       id: actualizado.id,
       estado: actualizado.estado,
@@ -1054,6 +1069,8 @@ export class PedidosService {
 
     const fechaAceptacion = new Date();
     const actualizado = await this.pedidosRepo.aceptarCotizacion(id);
+
+    pedidosEvents.emit('pedido.cotizacion_aceptada', { pedidoId: actualizado.id });
 
     return {
       id: actualizado.id,
@@ -1145,6 +1162,8 @@ export class PedidosService {
     const fechaEntregaReal = new Date();
     const actualizado = await this.pedidosRepo.registrarEntrega(id, fechaEntregaReal);
 
+    pedidosEvents.emit('pedido.entregado', { pedidoId: actualizado.id, clienteId: actualizado.cliente_id });
+
     return {
       id: actualizado.id,
       estado: actualizado.estado,
@@ -1212,6 +1231,13 @@ export class PedidosService {
       fechaCancelacion,
       user.rol
     );
+
+    pedidosEvents.emit('pedido.cancelado', {
+      pedidoId: actualizado.id,
+      clienteId: actualizado.cliente_id,
+      canceladoPor: user.rol,     // el rol de quien hizo la petición (del JWT)
+      motivo: motivo ?? null,
+    });
 
     return {
       id: actualizado.id,

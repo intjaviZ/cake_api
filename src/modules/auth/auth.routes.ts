@@ -11,6 +11,7 @@ const authService = new AuthService(authRepository);
 const authController = new AuthController(authService);
 
 router.post('/register', authController.register);
+router.post('/register-bakery', authController.registerBakery);
 router.post('/login', authController.login);
 
 export default router;

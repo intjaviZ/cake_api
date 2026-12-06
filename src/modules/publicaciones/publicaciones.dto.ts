@@ -15,15 +15,18 @@ export interface UpdatePublicacionDTO {
 }
 
 export interface ListPublicacionesQueryDTO {
+  pasteleria_id?: number;
   sabor_id?: number;
   orden: 'fecha' | 'precio';
   direccion: 'asc' | 'desc';
   incluir_inactivas: boolean;
+  repostera_pasteleria_id?: number;
   page: number;
   limit: number;
 }
 
 export interface CreatePublicacionPersistenceInput {
+  pasteleria_id: number;
   titulo: string;
   descripcion: string;
   sabor_id: number;

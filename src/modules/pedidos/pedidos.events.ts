@@ -4,10 +4,16 @@ import { Rol } from '@prisma/client';
 
 /** Eventos que emite PedidosService y los datos que viaja con cada uno. */
 export interface PedidoEventos {
-  'pedido.creado': { pedidoId: number; estado: string };
+  'pedido.creado': { pedidoId: number; pasteleriaId: number; estado: string };
   'pedido.cotizado': { pedidoId: number; clienteId: number; totalEstimado: number };
-  'pedido.cotizacion_aceptada': { pedidoId: number };
-  'pedido.cancelado': { pedidoId: number; clienteId: number; canceladoPor: Rol; motivo: string | null };
+  'pedido.cotizacion_aceptada': { pedidoId: number; pasteleriaId: number };
+  'pedido.cancelado': {
+    pedidoId: number;
+    clienteId: number;
+    pasteleriaId: number;
+    canceladoPor: Rol;
+    motivo: string | null;
+  };
   'pedido.entregado': { pedidoId: number; clienteId: number };
 }
 

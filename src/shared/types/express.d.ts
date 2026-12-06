@@ -6,6 +6,7 @@ declare global {
       user?: {
         id: number;
         rol: Rol;
+        pasteleria_id?: number;
       };
     }
   }

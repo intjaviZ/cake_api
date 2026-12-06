@@ -28,16 +28,29 @@ async function main() {
     skipDuplicates: true,
   });
 
+  const pasteleriaPrincipal = await prisma.pasteleria.upsert({
+    where: { nombre: 'Pastelería Principal' },
+    update: {},
+    create: {
+      nombre: 'Pastelería Principal',
+      descripcion: 'Pastelería inicial del sistema.',
+      activa: true,
+    },
+  });
+
   const passwordHash = await bcrypt.hash('Repostera123', 10);
   await prisma.usuario.upsert({
     where: { email: 'repostera@pasteleria.com' },
-    update: {},
+    update: {
+      pasteleria_id: pasteleriaPrincipal.id,
+    },
     create: {
       nombre: 'Repostera Principal',
       telefono: '9610000000',
       email: 'repostera@pasteleria.com',
       password: passwordHash,
       rol: Rol.REPOSTERA,
+      pasteleria_id: pasteleriaPrincipal.id,
     },
   });
 }

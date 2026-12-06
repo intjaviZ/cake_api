@@ -10,7 +10,7 @@ import {
 } from './publicaciones.dto';
 import {
   IPublicacionesRepository,
-  PublicacionWithSabor,
+  PublicacionWithRelations,
 } from './publicaciones.repository';
 
 export class PublicacionesService {
@@ -25,9 +25,11 @@ export class PublicacionesService {
     return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
   }
 
-  private formatPublicacion(pub: PublicacionWithSabor) {
+  private formatPublicacion(pub: PublicacionWithRelations) {
     return {
       id: pub.id,
+      pasteleria_id: pub.pasteleria_id,
+      pasteleria_nombre: pub.pasteleria.nombre,
       titulo: pub.titulo,
       descripcion: pub.descripcion,
       imagen_url: `/api/v1/imagenes/${pub.imagen_id}`,
@@ -127,9 +129,22 @@ export class PublicacionesService {
   }
 
   async listarPublicaciones(
-    user: { id: number; rol: Rol } | undefined,
+    user: { id: number; rol: Rol; pasteleria_id?: number } | undefined,
     query: Record<string, any>
   ) {
+    let pasteleriaId: number | undefined;
+    if (query.pasteleria_id !== undefined) {
+      pasteleriaId = Number(query.pasteleria_id);
+      if (!Number.isInteger(pasteleriaId) || pasteleriaId < 1) {
+        throw new AppError(
+          400,
+          'PARAMETRO_INVALIDO',
+          'pasteleria_id debe ser un número entero positivo.',
+          [{ campo: 'pasteleria_id', valor_recibido: query.pasteleria_id }]
+        );
+      }
+    }
+
     let saborId: number | undefined;
     if (query.sabor_id !== undefined) {
       saborId = Number(query.sabor_id);
@@ -206,10 +221,12 @@ export class PublicacionesService {
     }
 
     const { publicaciones, total } = await this.publicacionesRepo.findManyPaginated({
+      pasteleria_id: pasteleriaId,
       sabor_id: saborId,
       orden,
       direccion,
       incluir_inactivas: incluirInactivas,
+      repostera_pasteleria_id: user?.rol === Rol.REPOSTERA ? user.pasteleria_id : undefined,
       page,
       limit,
     });
@@ -227,12 +244,15 @@ export class PublicacionesService {
 
   async obtenerPublicacionPorId(
     idParam: string,
-    user: { id: number; rol: Rol } | undefined
+    user: { id: number; rol: Rol; pasteleria_id?: number } | undefined
   ) {
     const id = this.parseIdParam(idParam);
     const pub = await this.publicacionesRepo.findById(id);
 
-    if (!pub || (!pub.activa && user?.rol !== Rol.REPOSTERA)) {
+    const esReposteraDuena =
+      user?.rol === Rol.REPOSTERA && pub !== null && pub.pasteleria_id === user.pasteleria_id;
+
+    if (!pub || (!pub.activa && !esReposteraDuena)) {
       throw new AppError(
         404,
         'PUBLICACION_NO_ENCONTRADA',
@@ -244,7 +264,10 @@ export class PublicacionesService {
     return this.formatPublicacion(pub);
   }
 
-  async crearPublicacion(reposteraId: number, dto: CreatePublicacionDTO) {
+  async crearPublicacion(
+    repostera: { id: number; pasteleria_id: number },
+    dto: CreatePublicacionDTO
+  ) {
     if (!dto || typeof dto !== 'object' || Array.isArray(dto)) {
       throw new AppError(400, 'CUERPO_INVALIDO', 'El cuerpo de la solicitud es inválido.');
     }
@@ -274,9 +297,10 @@ export class PublicacionesService {
     const precio = this.validatePrecio(dto.precio_base_porcion);
 
     await this.validateSaborActivo(dto.sabor_id);
-    await this.validateImagenParaPublicacion(dto.imagen_id, reposteraId);
+    await this.validateImagenParaPublicacion(dto.imagen_id, repostera.id);
 
     const creada = await this.publicacionesRepo.create({
+      pasteleria_id: repostera.pasteleria_id,
       titulo,
       descripcion,
       sabor_id: dto.sabor_id,
@@ -289,13 +313,13 @@ export class PublicacionesService {
 
   async actualizarPublicacion(
     idParam: string,
-    reposteraId: number,
+    repostera: { id: number; pasteleria_id: number },
     dto: UpdatePublicacionDTO
   ) {
     const id = this.parseIdParam(idParam);
 
     const existente = await this.publicacionesRepo.findById(id);
-    if (!existente) {
+    if (!existente || existente.pasteleria_id !== repostera.pasteleria_id) {
       throw new AppError(
         404,
         'PUBLICACION_NO_ENCONTRADA',
@@ -360,7 +384,7 @@ export class PublicacionesService {
         ]);
       }
       if (dto.imagen_id !== existente.imagen_id) {
-        await this.validateImagenParaPublicacion(dto.imagen_id, reposteraId);
+        await this.validateImagenParaPublicacion(dto.imagen_id, repostera.id);
         updateData.imagen_id = dto.imagen_id;
         oldImagenIdToDelete = existente.imagen_id;
       }
@@ -384,11 +408,15 @@ export class PublicacionesService {
     return this.formatPublicacion(actualizada);
   }
 
-  private async cambiarEstadoPublicacion(idParam: string, activa: boolean) {
+  private async cambiarEstadoPublicacion(
+    idParam: string,
+    pasteleriaId: number,
+    activa: boolean
+  ) {
     const id = this.parseIdParam(idParam);
     const existente = await this.publicacionesRepo.findById(id);
 
-    if (!existente) {
+    if (!existente || existente.pasteleria_id !== pasteleriaId) {
       throw new AppError(
         404,
         'PUBLICACION_NO_ENCONTRADA',
@@ -415,11 +443,11 @@ export class PublicacionesService {
     };
   }
 
-  async despublicar(idParam: string) {
-    return this.cambiarEstadoPublicacion(idParam, false);
+  async despublicar(idParam: string, pasteleriaId: number) {
+    return this.cambiarEstadoPublicacion(idParam, pasteleriaId, false);
   }
 
-  async publicar(idParam: string) {
-    return this.cambiarEstadoPublicacion(idParam, true);
+  async publicar(idParam: string, pasteleriaId: number) {
+    return this.cambiarEstadoPublicacion(idParam, pasteleriaId, true);
   }
 }

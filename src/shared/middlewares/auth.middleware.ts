@@ -7,18 +7,38 @@ import { AppError } from '../errors/AppError';
 interface JwtPayload {
   sub: string;
   rol: Rol;
+  pasteleria_id?: number;
   iat: number;
   exp: number;
 }
 
-const verifyAndDecodeToken = (token: string): { id: number; rol: Rol } => {
+const verifyAndDecodeToken = (
+  token: string
+): { id: number; rol: Rol; pasteleria_id?: number } => {
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const pasteleriaId =
+      decoded.pasteleria_id !== undefined && decoded.pasteleria_id !== null
+        ? Number(decoded.pasteleria_id)
+        : undefined;
+
+    if (decoded.rol === Rol.REPOSTERA && (!pasteleriaId || !Number.isInteger(pasteleriaId))) {
+      throw new AppError(
+        401,
+        'TOKEN_INVALIDO',
+        'El token proporcionado es inválido o está desactualizado. Inicia sesión de nuevo.'
+      );
+    }
+
     return {
       id: Number(decoded.sub),
       rol: decoded.rol,
+      ...(pasteleriaId !== undefined ? { pasteleria_id: pasteleriaId } : {}),
     };
   } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
     if (err instanceof TokenExpiredError) {
       throw new AppError(401, 'TOKEN_EXPIRADO', 'El token ha expirado. Inicia sesión de nuevo.');
     }

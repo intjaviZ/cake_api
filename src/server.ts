@@ -1,8 +1,14 @@
-import app from './app';
 import { env } from './config/env';
+import { inicializarFirebase } from './config/firebase';
+import { NotificacionesService } from './modules/notificaciones/notificaciones.service';
+import { registrarListenersNotificaciones } from './modules/notificaciones/pedidos-notificaciones.listener';
+import app from './app';
 import { imagenesService } from './modules/imagenes/imagenes.routes';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
+
+inicializarFirebase();
+registrarListenersNotificaciones(new NotificacionesService());
 
 app.listen(env.PORT, () => {
   console.log(`Servidor ejecutándose en http://localhost:${env.PORT}/api/v1`);

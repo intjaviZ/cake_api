@@ -56,10 +56,18 @@ export class NotificacionesService implements INotificacionesService {
     await this.enviarATokens(dispositivos.map(d => d.token), payload);
   }
 
-  /** Envía a todos los dispositivos de todas las REPOSTERA. */
-  private async enviarAReposteras(payload: NotificacionPayload): Promise<void> {
+  /** Envía a todos los dispositivos de la REPOSTERA dueña de la pastelería del pedido. */
+  private async enviarAReposteraDePasteleria(
+    pasteleriaId: number,
+    payload: NotificacionPayload
+  ): Promise<void> {
     const dispositivos = await prisma.dispositivoUsuario.findMany({
-      where: { usuario: { rol: Rol.REPOSTERA } },
+      where: {
+        usuario: {
+          rol: Rol.REPOSTERA,
+          pasteleria_id: pasteleriaId,
+        },
+      },
       select: { token: true },
     });
 
@@ -124,15 +132,15 @@ export class NotificacionesService implements INotificacionesService {
   // Eventos públicos (los invoca el listener de eventos de pedidos)
   // ─────────────────────────────────────────────────────────────
 
-  /** NUEVO_PEDIDO · POST /pedidos · Destinatario: todas las REPOSTERA */
-  async notificarNuevoPedido(pedidoId: number, estado: string): Promise<void> {
+  /** NUEVO_PEDIDO · POST /pedidos · Destinatario: la REPOSTERA de la pastelería del pedido */
+  async notificarNuevoPedido(pedidoId: number, pasteleriaId: number, estado: string): Promise<void> {
     const esPendientePrecio = estado === 'PENDIENTE_PRECIO';
     const body = esPendientePrecio
       ? 'Un cliente envió un pedido con imagen de referencia. Falta definir el precio.'
       : 'Un cliente hizo un pedido nuevo.';
 
     await this.ejecutarSeguro('NUEVO_PEDIDO', () =>
-      this.enviarAReposteras({
+      this.enviarAReposteraDePasteleria(pasteleriaId, {
         tipo: 'NUEVO_PEDIDO',
         pedidoId,
         estado,
@@ -159,10 +167,10 @@ export class NotificacionesService implements INotificacionesService {
     );
   }
 
-  /** COTIZACION_ACEPTADA · POST /pedidos/{id}/aceptar-cotizacion · Destinatario: todas las REPOSTERA */
-  async notificarCotizacionAceptada(pedidoId: number): Promise<void> {
+  /** COTIZACION_ACEPTADA · POST /pedidos/{id}/aceptar-cotizacion · Destinatario: la REPOSTERA de la pastelería */
+  async notificarCotizacionAceptada(pedidoId: number, pasteleriaId: number): Promise<void> {
     await this.ejecutarSeguro('COTIZACION_ACEPTADA', () =>
-      this.enviarAReposteras({
+      this.enviarAReposteraDePasteleria(pasteleriaId, {
         tipo: 'COTIZACION_ACEPTADA',
         pedidoId,
         estado: 'ORDENADO',
@@ -174,11 +182,12 @@ export class NotificacionesService implements INotificacionesService {
 
   /**
    * PEDIDO_CANCELADO · POST /pedidos/{id}/cancelar
-   * Si cancela el CLIENTE → todas las REPOSTERA. Si cancela la REPOSTERA → el CLIENTE dueño.
+   * Si cancela el CLIENTE → la REPOSTERA de la pastelería. Si cancela la REPOSTERA → el CLIENTE dueño.
    */
   async notificarPedidoCancelado(
     pedidoId: number,
     clienteId: number,
+    pasteleriaId: number,
     canceladoPor: Rol,
     motivo: string | null
   ): Promise<void> {
@@ -186,7 +195,7 @@ export class NotificacionesService implements INotificacionesService {
 
     await this.ejecutarSeguro('PEDIDO_CANCELADO', async () => {
       if (canceladoPor === Rol.CLIENTE) {
-        await this.enviarAReposteras({
+        await this.enviarAReposteraDePasteleria(pasteleriaId, {
           tipo: 'PEDIDO_CANCELADO',
           pedidoId,
           estado: 'CANCELADO',

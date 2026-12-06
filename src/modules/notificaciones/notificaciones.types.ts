@@ -22,12 +22,13 @@ export interface NotificacionPayload {
  * Nadie fuera de este módulo depende de Firebase (Inversión de Dependencias).
  */
 export interface INotificacionesService {
-  notificarNuevoPedido(pedidoId: number, estado: string): Promise<void>;
+  notificarNuevoPedido(pedidoId: number, pasteleriaId: number, estado: string): Promise<void>;
   notificarCotizacionLista(pedidoId: number, clienteId: number, totalEstimado: number): Promise<void>;
-  notificarCotizacionAceptada(pedidoId: number): Promise<void>;
+  notificarCotizacionAceptada(pedidoId: number, pasteleriaId: number): Promise<void>;
   notificarPedidoCancelado(
     pedidoId: number,
     clienteId: number,
+    pasteleriaId: number,
     canceladoPor: Rol,
     motivo: string | null
   ): Promise<void>;

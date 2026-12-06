@@ -4,26 +4,22 @@ import { IPedidosRepository } from './pedidos.repository';
 import { ICatalogoRepository } from '../catalogo/catalogo.repository';
 import { IPublicacionesRepository } from '../publicaciones/publicaciones.repository';
 import { IImagenesRepository } from '../imagenes/imagenes.repository';
+import { IPasteleriasRepository } from '../pastelerias/pastelerias.repository';
 import {
   CreatePedidoDTO,
   DistribucionInputDTO,
   ItemPedidoInputDTO,
 } from './pedidos.dto';
 import { AppError } from '../../shared/errors/AppError';
-import { inicializarFirebase } from '../../config/firebase';
-import { NotificacionesService } from '../notificaciones/notificaciones.service';
-import { registrarListenersNotificaciones } from '../notificaciones/pedidos-notificaciones.listener';
-
-inicializarFirebase();
-registrarListenersNotificaciones(new NotificacionesService());
 
 export class PedidosService {
   constructor(
     private readonly pedidosRepo: IPedidosRepository,
     private readonly catalogoRepo: ICatalogoRepository,
     private readonly publicacionesRepo: IPublicacionesRepository,
-    private readonly imagenesRepo: IImagenesRepository
-  ) { }
+    private readonly imagenesRepo: IImagenesRepository,
+    private readonly pasteleriasRepo: IPasteleriasRepository
+  ) {}
 
   private formatIsoUtc(date: Date): string {
     return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -44,6 +40,19 @@ export class PedidosService {
   private validateCreatePayloadStructure(dto: CreatePedidoDTO): Date {
     if (!dto || typeof dto !== 'object' || Array.isArray(dto)) {
       throw new AppError(400, 'CUERPO_INVALIDO', 'El cuerpo de la solicitud es inválido.');
+    }
+
+    if (
+      typeof dto.pasteleria_id !== 'number' ||
+      !Number.isInteger(dto.pasteleria_id) ||
+      dto.pasteleria_id < 1
+    ) {
+      throw new AppError(
+        400,
+        'CUERPO_INVALIDO',
+        'pasteleria_id es obligatorio y debe ser un entero positivo.',
+        [{ campo: 'pasteleria_id', valor_recibido: dto.pasteleria_id ?? null }]
+      );
     }
 
     if (!dto.fecha_entrega_esperada || typeof dto.fecha_entrega_esperada !== 'string') {
@@ -216,6 +225,7 @@ export class PedidosService {
     item: ItemPedidoInputDTO,
     index: number,
     clienteId: number,
+    pasteleriaId: number,
     imagenesUsadasEnPedido: Set<number>
   ) {
     // 2. Pastel activo y existente
@@ -262,6 +272,20 @@ export class PedidosService {
           'PUBLICACION_NO_DISPONIBLE',
           `La publicación con id ${item.publicacion_id} no existe o no está disponible.`,
           [{ campo: `items[${index}].publicacion_id`, valor_recibido: item.publicacion_id }]
+        );
+      }
+      if (publicacion.pasteleria_id !== pasteleriaId) {
+        throw new AppError(
+          422,
+          'ITEM_DE_OTRA_PASTELERIA',
+          `La publicación con id ${item.publicacion_id} pertenece a otra pastelería.`,
+          [
+            {
+              campo: `items[${index}].publicacion_id`,
+              valor_recibido: item.publicacion_id,
+              pasteleria_id: pasteleriaId,
+            },
+          ]
         );
       }
       precioPublicacion = Number(publicacion.precio_base_porcion);
@@ -619,18 +643,30 @@ export class PedidosService {
     // 1. Validación estructural (400) y método de pago
     const fechaEntrega = this.validateCreatePayloadStructure(dto);
 
+    // 2. Pastelería activa y existente (422)
+    const pasteleria = await this.pasteleriasRepo.findById(dto.pasteleria_id);
+    if (!pasteleria || !pasteleria.activa) {
+      throw new AppError(
+        422,
+        'PASTELERIA_NO_DISPONIBLE',
+        `La pastelería con id ${dto.pasteleria_id} no existe o no está disponible.`,
+        [{ campo: 'pasteleria_id', valor_recibido: dto.pasteleria_id }]
+      );
+    }
+
     const ahora = new Date();
     const itemsProcesados = [];
     const imagenesUsadasEnPedido = new Set<number>();
     let tienePrecioPendiente = false;
     let sumaTotal = 0;
 
-    // 2-7. Reglas por item en el orden del contrato
+    // 3-8. Reglas por item en el orden del contrato
     for (let i = 0; i < dto.items.length; i++) {
       const procesado = await this.procesarItemPedido(
         dto.items[i],
         i,
         clienteId,
+        dto.pasteleria_id,
         imagenesUsadasEnPedido
       );
       if (procesado.precio_unitario === null) {
@@ -641,13 +677,13 @@ export class PedidosService {
       itemsProcesados.push(procesado);
     }
 
-    // 8. Regla de fecha (al menos 48 horas posterior a creación)
+    // 9. Regla de fecha (al menos 48 horas posterior a creación)
     this.validateFechaEntrega(fechaEntrega, dto.fecha_entrega_esperada, ahora);
 
-    // 9. Regla de dedicatoria (máximo 50 caracteres)
+    // 10. Regla de dedicatoria (máximo 50 caracteres)
     this.validateDedicatorias(dto.items);
 
-    // 10. Regla de entrega a domicilio
+    // 11. Regla de entrega a domicilio
     const { tipoEntrega, direccionEntrega } = this.validateEntregaDomicilio(dto);
 
     const estadoInicial = tienePrecioPendiente
@@ -657,6 +693,7 @@ export class PedidosService {
 
     const pedidoCreado = await this.pedidosRepo.create({
       cliente_id: clienteId,
+      pasteleria_id: dto.pasteleria_id,
       fecha_creacion: ahora,
       fecha_entrega_esperada: fechaEntrega,
       estado: estadoInicial,
@@ -667,11 +704,19 @@ export class PedidosService {
       items: itemsProcesados,
     });
 
-    pedidosEvents.emit('pedido.creado', { pedidoId: pedidoCreado.id, estado: pedidoCreado.estado });
+    pedidosEvents.emit('pedido.creado', {
+      pedidoId: pedidoCreado.id,
+      pasteleriaId: pedidoCreado.pasteleria_id,
+      estado: pedidoCreado.estado,
+    });
 
     return {
       id: pedidoCreado.id,
       cliente_id: pedidoCreado.cliente_id,
+      pasteleria: {
+        id: pedidoCreado.pasteleria.id,
+        nombre: pedidoCreado.pasteleria.nombre,
+      },
       fecha_creacion: this.formatIsoUtc(pedidoCreado.fecha_creacion),
       fecha_entrega_esperada: this.formatIsoUtc(pedidoCreado.fecha_entrega_esperada),
       estado: pedidoCreado.estado,
@@ -707,7 +752,10 @@ export class PedidosService {
     };
   }
 
-  async listarPedidos(user: { id: number; rol: Rol }, query: Record<string, any>) {
+  async listarPedidos(
+    user: { id: number; rol: Rol; pasteleria_id?: number },
+    query: Record<string, any>
+  ) {
     const estadosValidos = Object.values(EstadoPedido);
     if (query.estado !== undefined && !estadosValidos.includes(query.estado)) {
       throw new AppError(
@@ -780,23 +828,41 @@ export class PedidosService {
     }
 
     let clienteIdFiltro: number | undefined;
+    let pasteleriaIdFiltro: number | undefined;
+
     if (user.rol === Rol.CLIENTE) {
       clienteIdFiltro = user.id; // Ignora cliente_id del query si es CLIENTE
-    } else if (query.cliente_id !== undefined) {
-      clienteIdFiltro = Number(query.cliente_id);
-      if (!Number.isInteger(clienteIdFiltro) || clienteIdFiltro < 1) {
-        throw new AppError(
-          400,
-          'PARAMETRO_INVALIDO',
-          'cliente_id debe ser un número entero válido.',
-          [{ campo: 'cliente_id', valor_recibido: query.cliente_id }]
-        );
+      if (query.pasteleria_id !== undefined) {
+        pasteleriaIdFiltro = Number(query.pasteleria_id);
+        if (!Number.isInteger(pasteleriaIdFiltro) || pasteleriaIdFiltro < 1) {
+          throw new AppError(
+            400,
+            'PARAMETRO_INVALIDO',
+            'pasteleria_id debe ser un número entero válido.',
+            [{ campo: 'pasteleria_id', valor_recibido: query.pasteleria_id }]
+          );
+        }
+      }
+    } else {
+      // REPOSTERA: siempre acotado a su pastelería (ignora pasteleria_id del query)
+      pasteleriaIdFiltro = user.pasteleria_id;
+      if (query.cliente_id !== undefined) {
+        clienteIdFiltro = Number(query.cliente_id);
+        if (!Number.isInteger(clienteIdFiltro) || clienteIdFiltro < 1) {
+          throw new AppError(
+            400,
+            'PARAMETRO_INVALIDO',
+            'cliente_id debe ser un número entero válido.',
+            [{ campo: 'cliente_id', valor_recibido: query.cliente_id }]
+          );
+        }
       }
     }
 
     const { pedidos, total } = await this.pedidosRepo.findManyPaginated({
       estado: query.estado,
       tipo_entrega: query.tipo_entrega,
+      pasteleria_id: pasteleriaIdFiltro,
       fecha_desde: query.fecha_desde,
       fecha_hasta: query.fecha_hasta,
       campo_fecha: campoFecha,
@@ -809,6 +875,10 @@ export class PedidosService {
       data: pedidos.map((p) => ({
         id: p.id,
         cliente_id: p.cliente_id,
+        pasteleria: {
+          id: p.pasteleria.id,
+          nombre: p.pasteleria.nombre,
+        },
         fecha_creacion: this.formatIsoUtc(p.fecha_creacion),
         fecha_entrega_esperada: this.formatIsoUtc(p.fecha_entrega_esperada),
         estado: p.estado,
@@ -837,13 +907,20 @@ export class PedidosService {
     return id;
   }
 
-  async obtenerPedidoPorId(pedidoIdParam: string, user: { id: number; rol: Rol }) {
+  async obtenerPedidoPorId(
+    pedidoIdParam: string,
+    user: { id: number; rol: Rol; pasteleria_id?: number }
+  ) {
     const id = this.parsePedidoId(pedidoIdParam);
 
     const pedido = await this.pedidosRepo.findByIdWithDetails(id);
 
-    // Si no existe o pertenece a otro cliente, retorna 404 para no revelar existencia
-    if (!pedido || (user.rol === Rol.CLIENTE && pedido.cliente_id !== user.id)) {
+    // Si no existe, pertenece a otro cliente o a otra pastelería, retorna 404 para no revelar existencia
+    if (
+      !pedido ||
+      (user.rol === Rol.CLIENTE && pedido.cliente_id !== user.id) ||
+      (user.rol === Rol.REPOSTERA && pedido.pasteleria_id !== user.pasteleria_id)
+    ) {
       throw new AppError(404, 'PEDIDO_NO_ENCONTRADO', `No se encontró el pedido ${id}.`, []);
     }
 
@@ -854,6 +931,10 @@ export class PedidosService {
         id: pedido.cliente.id,
         nombre: pedido.cliente.nombre,
         telefono: pedido.cliente.telefono,
+      },
+      pasteleria: {
+        id: pedido.pasteleria.id,
+        nombre: pedido.pasteleria.nombre,
       },
       fecha_creacion: this.formatIsoUtc(pedido.fecha_creacion),
       fecha_entrega_esperada: this.formatIsoUtc(pedido.fecha_entrega_esperada),
@@ -909,12 +990,13 @@ export class PedidosService {
 
   async cotizarPedido(
     pedidoIdParam: string,
+    pasteleriaId: number,
     body: { precio_final?: unknown; notas_cotizacion?: unknown }
   ) {
     const id = this.parsePedidoId(pedidoIdParam);
 
     const pedido = await this.pedidosRepo.findByIdWithDetails(id);
-    if (!pedido) {
+    if (!pedido || pedido.pasteleria_id !== pasteleriaId) {
       throw new AppError(404, 'PEDIDO_NO_ENCONTRADO', `No se encontró el pedido ${id}.`, []);
     }
 
@@ -1070,7 +1152,10 @@ export class PedidosService {
     const fechaAceptacion = new Date();
     const actualizado = await this.pedidosRepo.aceptarCotizacion(id);
 
-    pedidosEvents.emit('pedido.cotizacion_aceptada', { pedidoId: actualizado.id });
+    pedidosEvents.emit('pedido.cotizacion_aceptada', {
+      pedidoId: actualizado.id,
+      pasteleriaId: actualizado.pasteleria_id,
+    });
 
     return {
       id: actualizado.id,
@@ -1080,11 +1165,15 @@ export class PedidosService {
     };
   }
 
-  async pagarPedido(pedidoIdParam: string, body: { monto_recibido?: any }) {
+  async pagarPedido(
+    pedidoIdParam: string,
+    pasteleriaId: number,
+    body: { monto_recibido?: any }
+  ) {
     const id = this.parsePedidoId(pedidoIdParam);
 
     const pedido = await this.pedidosRepo.findByIdWithDetails(id);
-    if (!pedido) {
+    if (!pedido || pedido.pasteleria_id !== pasteleriaId) {
       throw new AppError(404, 'PEDIDO_NO_ENCONTRADO', `No se encontró el pedido ${id}.`, []);
     }
 
@@ -1135,11 +1224,11 @@ export class PedidosService {
     };
   }
 
-  async entregarPedido(pedidoIdParam: string) {
+  async entregarPedido(pedidoIdParam: string, pasteleriaId: number) {
     const id = this.parsePedidoId(pedidoIdParam);
 
     const pedido = await this.pedidosRepo.findByIdWithDetails(id);
-    if (!pedido) {
+    if (!pedido || pedido.pasteleria_id !== pasteleriaId) {
       throw new AppError(404, 'PEDIDO_NO_ENCONTRADO', `No se encontró el pedido ${id}.`, []);
     }
 
@@ -1173,13 +1262,17 @@ export class PedidosService {
 
   async cancelarPedido(
     pedidoIdParam: string,
-    user: { id: number; rol: Rol },
+    user: { id: number; rol: Rol; pasteleria_id?: number },
     body: { motivo?: any }
   ) {
     const id = this.parsePedidoId(pedidoIdParam);
 
     const pedido = await this.pedidosRepo.findByIdWithDetails(id);
-    if (!pedido || (user.rol === Rol.CLIENTE && pedido.cliente_id !== user.id)) {
+    if (
+      !pedido ||
+      (user.rol === Rol.CLIENTE && pedido.cliente_id !== user.id) ||
+      (user.rol === Rol.REPOSTERA && pedido.pasteleria_id !== user.pasteleria_id)
+    ) {
       throw new AppError(404, 'PEDIDO_NO_ENCONTRADO', `No se encontró el pedido ${id}.`, []);
     }
 
@@ -1235,6 +1328,7 @@ export class PedidosService {
     pedidosEvents.emit('pedido.cancelado', {
       pedidoId: actualizado.id,
       clienteId: actualizado.cliente_id,
+      pasteleriaId: actualizado.pasteleria_id,
       canceladoPor: user.rol,     // el rol de quien hizo la petición (del JWT)
       motivo: motivo ?? null,
     });

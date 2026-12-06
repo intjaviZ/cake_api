@@ -113,7 +113,10 @@ export class ImagenesService {
     }
   }
 
-  async obtenerImagenParaDescarga(idParam: string, user?: { id: number; rol: Rol }) {
+  async obtenerImagenParaDescarga(
+    idParam: string,
+    user?: { id: number; rol: Rol; pasteleria_id?: number }
+  ) {
     const id = Number(idParam);
     if (!Number.isInteger(id) || id < 1) {
       throw new AppError(400, 'PARAMETRO_INVALIDO', 'El id de la imagen debe ser numérico.', [
@@ -136,6 +139,13 @@ export class ImagenesService {
       }
 
       if (user.rol === Rol.CLIENTE && imagen.usuario_id !== user.id) {
+        throw new AppError(404, 'IMAGEN_NO_ENCONTRADA', `No se encontró la imagen ${id}.`, []);
+      }
+
+      if (
+        user.rol === Rol.REPOSTERA &&
+        (!imagen.item_pedido || imagen.item_pedido.pedido.pasteleria_id !== user.pasteleria_id)
+      ) {
         throw new AppError(404, 'IMAGEN_NO_ENCONTRADA', `No se encontró la imagen ${id}.`, []);
       }
     }

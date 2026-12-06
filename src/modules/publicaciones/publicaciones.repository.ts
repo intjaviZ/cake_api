@@ -5,31 +5,38 @@ import {
   UpdatePublicacionPersistenceInput,
 } from './publicaciones.dto';
 
-export type PublicacionWithSabor = Publicacion & {
+export type PublicacionWithRelations = Publicacion & {
   sabor: { nombre: string };
+  pasteleria: { id: number; nombre: string };
 };
 
 export interface IPublicacionesRepository {
-  create(data: CreatePublicacionPersistenceInput): Promise<PublicacionWithSabor>;
-  findById(id: number): Promise<PublicacionWithSabor | null>;
+  create(data: CreatePublicacionPersistenceInput): Promise<PublicacionWithRelations>;
+  findById(id: number): Promise<PublicacionWithRelations | null>;
   findManyPaginated(
     filters: ListPublicacionesQueryDTO
-  ): Promise<{ publicaciones: PublicacionWithSabor[]; total: number }>;
+  ): Promise<{ publicaciones: PublicacionWithRelations[]; total: number }>;
   update(
     id: number,
     data: UpdatePublicacionPersistenceInput
-  ): Promise<PublicacionWithSabor>;
+  ): Promise<PublicacionWithRelations>;
   setActiva(id: number, activa: boolean): Promise<Publicacion>;
 }
+
+const publicacionInclude = {
+  sabor: { select: { nombre: true } },
+  pasteleria: { select: { id: true, nombre: true } },
+};
 
 export class PrismaPublicacionesRepository implements IPublicacionesRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async create(
     data: CreatePublicacionPersistenceInput
-  ): Promise<PublicacionWithSabor> {
+  ): Promise<PublicacionWithRelations> {
     return this.prisma.publicacion.create({
       data: {
+        pasteleria_id: data.pasteleria_id,
         titulo: data.titulo,
         descripcion: data.descripcion,
         sabor_id: data.sabor_id,
@@ -37,28 +44,37 @@ export class PrismaPublicacionesRepository implements IPublicacionesRepository {
         imagen_id: data.imagen_id,
         activa: true,
       },
-      include: {
-        sabor: { select: { nombre: true } },
-      },
+      include: publicacionInclude,
     });
   }
 
-  async findById(id: number): Promise<PublicacionWithSabor | null> {
+  async findById(id: number): Promise<PublicacionWithRelations | null> {
     return this.prisma.publicacion.findUnique({
       where: { id },
-      include: {
-        sabor: { select: { nombre: true } },
-      },
+      include: publicacionInclude,
     });
   }
 
   async findManyPaginated(
     filters: ListPublicacionesQueryDTO
-  ): Promise<{ publicaciones: PublicacionWithSabor[]; total: number }> {
+  ): Promise<{ publicaciones: PublicacionWithRelations[]; total: number }> {
     const where: Prisma.PublicacionWhereInput = {};
 
     if (!filters.incluir_inactivas) {
       where.activa = true;
+      if (filters.pasteleria_id !== undefined) {
+        where.pasteleria_id = filters.pasteleria_id;
+      }
+    } else if (filters.pasteleria_id !== undefined) {
+      where.pasteleria_id = filters.pasteleria_id;
+      if (filters.pasteleria_id !== filters.repostera_pasteleria_id) {
+        where.activa = true;
+      }
+    } else {
+      where.OR = [
+        { activa: true },
+        { pasteleria_id: filters.repostera_pasteleria_id },
+      ];
     }
 
     if (filters.sabor_id !== undefined) {
@@ -78,9 +94,7 @@ export class PrismaPublicacionesRepository implements IPublicacionesRepository {
         skip,
         take: filters.limit,
         orderBy,
-        include: {
-          sabor: { select: { nombre: true } },
-        },
+        include: publicacionInclude,
       }),
       this.prisma.publicacion.count({ where }),
     ]);
@@ -91,13 +105,11 @@ export class PrismaPublicacionesRepository implements IPublicacionesRepository {
   async update(
     id: number,
     data: UpdatePublicacionPersistenceInput
-  ): Promise<PublicacionWithSabor> {
+  ): Promise<PublicacionWithRelations> {
     return this.prisma.publicacion.update({
       where: { id },
       data,
-      include: {
-        sabor: { select: { nombre: true } },
-      },
+      include: publicacionInclude,
     });
   }
 

@@ -28,7 +28,7 @@ export class ReportesService {
     };
   }
 
-  async generarReporteVentas(query: Record<string, any>) {
+  async generarReporteVentas(pasteleriaId: number, query: Record<string, any>) {
     const { fecha_inicio, fecha_fin } = query;
     const agrupar_por = query.agrupar_por ?? 'dia';
 
@@ -79,8 +79,8 @@ export class ReportesService {
     }
 
     const [pedidos, pedidosCancelados] = await Promise.all([
-      this.reportesRepo.obtenerPedidosPagadosOEntregados(inicioDate, finDate),
-      this.reportesRepo.contarPedidosCancelados(inicioDate, finDate),
+      this.reportesRepo.obtenerPedidosPagadosOEntregados(pasteleriaId, inicioDate, finDate),
+      this.reportesRepo.contarPedidosCancelados(pasteleriaId, inicioDate, finDate),
     ]);
 
     let totalVentas = 0;

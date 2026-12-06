@@ -25,6 +25,7 @@ export interface ItemPedidoInputDTO {
 }
 
 export interface CreatePedidoDTO {
+  pasteleria_id: number;
   fecha_entrega_esperada: string;
   tipo_entrega?: TipoEntrega | string;
   direccion_entrega?: DireccionEntregaInputDTO | null;
@@ -36,6 +37,7 @@ export interface CreatePedidoDTO {
 export interface ListPedidosQueryDTO {
   estado?: EstadoPedido;
   tipo_entrega?: TipoEntrega;
+  pasteleria_id?: number;
   fecha_desde?: string;
   fecha_hasta?: string;
   campo_fecha?: 'creacion' | 'entrega';
@@ -46,6 +48,7 @@ export interface ListPedidosQueryDTO {
 
 export interface CreatePedidoPersistenceInput {
   cliente_id: number;
+  pasteleria_id: number;
   fecha_creacion: Date;
   fecha_entrega_esperada: Date;
   estado: EstadoPedido;

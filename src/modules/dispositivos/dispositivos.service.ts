@@ -31,7 +31,7 @@ export class DispositivosService {
 
     const tokenStr = dto.token;
 
-    if (tokenStr.length === 0 || tokenStr.length > 4096) {
+    if (tokenStr.trim().length === 0 || tokenStr.length > 4096) {
       throw new AppError(422, 'TOKEN_DISPOSITIVO_INVALIDO', 'El token debe tener entre 1 y 4096 caracteres.');
     }
 
@@ -49,7 +49,9 @@ export class DispositivosService {
     return {
       id: result.dispositivo.id,
       plataforma: result.dispositivo.plataforma,
-      fecha_actualizacion: result.dispositivo.fecha_actualizacion.toISOString(),
+      fecha_actualizacion: result.dispositivo.fecha_actualizacion
+        .toISOString()
+        .replace(/\.\d{3}Z$/, 'Z'),
       wasCreated: result.wasCreated,
     };
   }

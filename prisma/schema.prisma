@@ -35,16 +35,34 @@ enum PlataformaDispositivo {
   ANDROID
 }
 
+model Pasteleria {
+  id             Int           @id @default(autoincrement())
+  nombre         String        @unique @db.VarChar(80)
+  descripcion    String?       @db.VarChar(300)
+  activa         Boolean       @default(true)
+  fecha_creacion DateTime      @default(now())
+
+  repostera      Usuario?
+  publicaciones  Publicacion[]
+  pedidos        Pedido[]
+
+  @@index([activa])
+  @@map("pastelerias")
+}
+
 model Usuario {
-  id          Int                   @id @default(autoincrement())
-  nombre      String                @db.VarChar(120)
-  telefono    String                @db.VarChar(20)
-  email       String                @unique @db.VarChar(150)
-  password    String                @db.VarChar(255)
-  rol         Rol                   @default(CLIENTE)
-  pedidos     Pedido[]
-  imagenes    Imagen[]
-  dispositivos DispositivoUsuario[]
+  id            Int                   @id @default(autoincrement())
+  nombre        String                @db.VarChar(120)
+  telefono      String                @db.VarChar(20)
+  email         String                @unique @db.VarChar(150)
+  password      String                @db.VarChar(255)
+  rol           Rol                   @default(CLIENTE)
+  pasteleria_id Int?                  @unique
+
+  pasteleria    Pasteleria?           @relation(fields: [pasteleria_id], references: [id])
+  pedidos       Pedido[]
+  imagenes      Imagen[]
+  dispositivos  DispositivoUsuario[]
 
   @@map("usuarios")
 }
@@ -73,6 +91,7 @@ model Relleno {
 model Pedido {
   id                     Int               @id @default(autoincrement())
   cliente_id             Int
+  pasteleria_id          Int
   fecha_creacion         DateTime          @default(now())
   fecha_entrega_esperada DateTime
   estado                 EstadoPedido      @default(ORDENADO)
@@ -92,10 +111,12 @@ model Pedido {
   cancelado_por          Rol?
 
   cliente                Usuario           @relation(fields: [cliente_id], references: [id])
+  pasteleria             Pasteleria        @relation(fields: [pasteleria_id], references: [id])
   direccion_entrega      DireccionEntrega?
   items                  ItemPedido[]
 
   @@index([cliente_id])
+  @@index([pasteleria_id])
   @@index([estado])
   @@index([tipo_entrega])
   @@index([fecha_creacion])
@@ -138,6 +159,7 @@ model Imagen {
 
 model Publicacion {
   id                  Int            @id @default(autoincrement())
+  pasteleria_id       Int
   titulo              String         @db.VarChar(80)
   descripcion         String         @db.VarChar(500)
   imagen_id           Int            @unique
@@ -147,10 +169,12 @@ model Publicacion {
   fecha_publicacion   DateTime       @default(now())
   fecha_actualizacion DateTime       @updatedAt
 
+  pasteleria          Pasteleria     @relation(fields: [pasteleria_id], references: [id])
   imagen              Imagen         @relation(fields: [imagen_id], references: [id])
   sabor               PastelCatalogo @relation(fields: [sabor_id], references: [id])
   items               ItemPedido[]
 
+  @@index([pasteleria_id])
   @@index([sabor_id])
   @@index([activa])
   @@index([fecha_publicacion])

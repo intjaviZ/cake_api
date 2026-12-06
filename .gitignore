@@ -47,3 +47,5 @@ uploads/
 .env
 .npm/
 conf-firebase.txt
+
+AI/

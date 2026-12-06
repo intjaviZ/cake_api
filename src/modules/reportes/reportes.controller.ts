@@ -7,7 +7,10 @@ export class ReportesController {
 
   ventas = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.reportesService.generarReporteVentas(req.query);
+      const result = await this.reportesService.generarReporteVentas(
+        req.user!.pasteleria_id!,
+        req.query
+      );
       res.status(200).json(result);
     } catch (error) {
       next(error);

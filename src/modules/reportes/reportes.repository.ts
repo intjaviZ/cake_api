@@ -1,16 +1,17 @@
 import { PrismaClient, EstadoPedido } from '@prisma/client';
 
 export interface IReportesRepository {
-  obtenerPedidosPagadosOEntregados(inicio: Date, fin: Date): Promise<any[]>;
-  contarPedidosCancelados(inicio: Date, fin: Date): Promise<number>;
+  obtenerPedidosPagadosOEntregados(pasteleriaId: number, inicio: Date, fin: Date): Promise<any[]>;
+  contarPedidosCancelados(pasteleriaId: number, inicio: Date, fin: Date): Promise<number>;
 }
 
 export class PrismaReportesRepository implements IReportesRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async obtenerPedidosPagadosOEntregados(inicio: Date, fin: Date) {
+  async obtenerPedidosPagadosOEntregados(pasteleriaId: number, inicio: Date, fin: Date) {
     return this.prisma.pedido.findMany({
       where: {
+        pasteleria_id: pasteleriaId,
         estado: { in: [EstadoPedido.PAGADO, EstadoPedido.ENTREGADO] },
         fecha_pago: {
           gte: inicio,
@@ -28,9 +29,10 @@ export class PrismaReportesRepository implements IReportesRepository {
     });
   }
 
-  async contarPedidosCancelados(inicio: Date, fin: Date): Promise<number> {
+  async contarPedidosCancelados(pasteleriaId: number, inicio: Date, fin: Date): Promise<number> {
     return this.prisma.pedido.count({
       where: {
+        pasteleria_id: pasteleriaId,
         estado: EstadoPedido.CANCELADO,
         OR: [
           { fecha_cancelacion: { gte: inicio, lte: fin } },

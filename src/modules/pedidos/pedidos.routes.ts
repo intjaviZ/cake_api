@@ -6,6 +6,7 @@ import { PrismaPedidosRepository } from './pedidos.repository';
 import { PrismaCatalogoRepository } from '../catalogo/catalogo.repository';
 import { PrismaPublicacionesRepository } from '../publicaciones/publicaciones.repository';
 import { PrismaImagenesRepository } from '../imagenes/imagenes.repository';
+import { PrismaPasteleriasRepository } from '../pastelerias/pastelerias.repository';
 import { PedidosService } from './pedidos.service';
 import { PedidosController } from './pedidos.controller';
 import { authenticateJWT, requireRole } from '../../shared/middlewares/auth.middleware';
@@ -15,11 +16,13 @@ const pedidosRepo = new PrismaPedidosRepository(prisma);
 const catalogoRepo = new PrismaCatalogoRepository(prisma);
 const publicacionesRepo = new PrismaPublicacionesRepository(prisma);
 const imagenesRepo = new PrismaImagenesRepository(prisma);
+const pasteleriasRepo = new PrismaPasteleriasRepository(prisma);
 const pedidosService = new PedidosService(
   pedidosRepo,
   catalogoRepo,
   publicacionesRepo,
-  imagenesRepo
+  imagenesRepo,
+  pasteleriasRepo
 );
 const controller = new PedidosController(pedidosService);
 

@@ -29,6 +29,7 @@ export class PrismaPedidosRepository implements IPedidosRepository {
     return this.prisma.pedido.create({
       data: {
         cliente_id: data.cliente_id,
+        pasteleria_id: data.pasteleria_id,
         fecha_creacion: data.fecha_creacion,
         fecha_entrega_esperada: data.fecha_entrega_esperada,
         estado: data.estado,
@@ -69,6 +70,7 @@ export class PrismaPedidosRepository implements IPedidosRepository {
         },
       },
       include: {
+        pasteleria: { select: { id: true, nombre: true } },
         direccion_entrega: true,
         items: {
           include: {
@@ -85,6 +87,9 @@ export class PrismaPedidosRepository implements IPedidosRepository {
       include: {
         cliente: {
           select: { id: true, nombre: true, telefono: true },
+        },
+        pasteleria: {
+          select: { id: true, nombre: true },
         },
         direccion_entrega: true,
         items: {
@@ -104,6 +109,10 @@ export class PrismaPedidosRepository implements IPedidosRepository {
 
     if (filters.cliente_id !== undefined) {
       where.cliente_id = filters.cliente_id;
+    }
+
+    if (filters.pasteleria_id !== undefined) {
+      where.pasteleria_id = filters.pasteleria_id;
     }
 
     if (filters.estado) {
@@ -134,6 +143,7 @@ export class PrismaPedidosRepository implements IPedidosRepository {
         take: filters.limit,
         orderBy: { fecha_creacion: 'desc' },
         include: {
+          pasteleria: { select: { id: true, nombre: true } },
           _count: { select: { items: true } },
         },
       }),

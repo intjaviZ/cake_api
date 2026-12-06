@@ -3,7 +3,7 @@ import { CreateImagenPersistenceInput } from './imagenes.dto';
 
 export type ImagenWithRelations = Imagen & {
   publicacion: { id: number; activa: boolean } | null;
-  item_pedido: { id: number } | null;
+  item_pedido: { id: number; pedido: { pasteleria_id: number } } | null;
 };
 
 export interface IImagenesRepository {
@@ -33,7 +33,12 @@ export class PrismaImagenesRepository implements IImagenesRepository {
       where: { id },
       include: {
         publicacion: { select: { id: true, activa: true } },
-        item_pedido: { select: { id: true } },
+        item_pedido: {
+          select: {
+            id: true,
+            pedido: { select: { pasteleria_id: true } },
+          },
+        },
       },
     });
   }

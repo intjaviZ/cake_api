@@ -3,6 +3,7 @@ export interface CreatePublicacionDTO {
   descripcion: string;
   sabor_id: number;
   precio_base_porcion: number;
+  porciones: number;
   imagen_id: number;
 }
 
@@ -11,6 +12,7 @@ export interface UpdatePublicacionDTO {
   descripcion?: string;
   sabor_id?: number;
   precio_base_porcion?: number;
+  porciones?: number;
   imagen_id?: number;
 }
 
@@ -31,6 +33,8 @@ export interface CreatePublicacionPersistenceInput {
   descripcion: string;
   sabor_id: number;
   precio_base_porcion: number;
+  porciones: number;
+  precio_total: number;
   imagen_id: number;
 }
 
@@ -39,5 +43,7 @@ export interface UpdatePublicacionPersistenceInput {
   descripcion?: string;
   sabor_id?: number;
   precio_base_porcion?: number;
+  porciones?: number;
+  precio_total?: number;
   imagen_id?: number;
 }

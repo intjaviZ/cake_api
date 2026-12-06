@@ -1,10 +1,16 @@
 // src/modules/pedidos/pedidos.events.ts
 import { EventEmitter } from 'node:events';
-import { Rol } from '@prisma/client';
+import { Rol, TipoEntrega } from '@prisma/client';
 
 /** Eventos que emite PedidosService y los datos que viaja con cada uno. */
 export interface PedidoEventos {
-  'pedido.creado': { pedidoId: number; pasteleriaId: number; estado: string };
+  'pedido.creado': {
+    pedidoId: number;
+    pasteleriaId: number;
+    estado: string;
+    tipoEntrega: TipoEntrega;
+    tieneImagenReferencia: boolean;
+  };
   'pedido.cotizado': { pedidoId: number; clienteId: number; totalEstimado: number };
   'pedido.cotizacion_aceptada': { pedidoId: number; pasteleriaId: number };
   'pedido.cancelado': {

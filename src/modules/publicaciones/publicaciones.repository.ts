@@ -41,6 +41,8 @@ export class PrismaPublicacionesRepository implements IPublicacionesRepository {
         descripcion: data.descripcion,
         sabor_id: data.sabor_id,
         precio_base_porcion: data.precio_base_porcion,
+        porciones: data.porciones,
+        precio_total: data.precio_total,
         imagen_id: data.imagen_id,
         activa: true,
       },
@@ -83,7 +85,7 @@ export class PrismaPublicacionesRepository implements IPublicacionesRepository {
 
     const orderBy: Prisma.PublicacionOrderByWithRelationInput[] =
       filters.orden === 'precio'
-        ? [{ precio_base_porcion: filters.direccion }, { id: 'desc' }]
+        ? [{ precio_total: filters.direccion }, { id: 'desc' }]
         : [{ fecha_publicacion: filters.direccion }, { id: 'desc' }];
 
     const skip = (filters.page - 1) * filters.limit;

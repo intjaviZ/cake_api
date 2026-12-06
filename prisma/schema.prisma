@@ -165,6 +165,8 @@ model Publicacion {
   imagen_id           Int            @unique
   sabor_id            Int
   precio_base_porcion Decimal        @db.Decimal(10, 2)
+  porciones           Int            @default(10)
+  precio_total        Decimal        @db.Decimal(10, 2)
   activa              Boolean        @default(true)
   fecha_publicacion   DateTime       @default(now())
   fecha_actualizacion DateTime       @updatedAt
@@ -179,6 +181,7 @@ model Publicacion {
   @@index([activa])
   @@index([fecha_publicacion])
   @@index([precio_base_porcion])
+  @@index([precio_total])
   @@map("publicaciones")
 }
 

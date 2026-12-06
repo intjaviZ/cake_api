@@ -686,10 +686,13 @@ export class PedidosService {
     // 11. Regla de entrega a domicilio
     const { tipoEntrega, direccionEntrega } = this.validateEntregaDomicilio(dto);
 
-    const estadoInicial = tienePrecioPendiente
+    const esDomicilio = tipoEntrega === TipoEntrega.DOMICILIO;
+    const requiereCotizacion = tienePrecioPendiente || esDomicilio;
+
+    const estadoInicial = requiereCotizacion
       ? EstadoPedido.PENDIENTE_PRECIO
       : EstadoPedido.ORDENADO;
-    const totalEstimado = tienePrecioPendiente ? null : Number(sumaTotal.toFixed(2));
+    const totalEstimado = requiereCotizacion ? null : Number(sumaTotal.toFixed(2));
 
     const pedidoCreado = await this.pedidosRepo.create({
       cliente_id: clienteId,
@@ -708,6 +711,8 @@ export class PedidosService {
       pedidoId: pedidoCreado.id,
       pasteleriaId: pedidoCreado.pasteleria_id,
       estado: pedidoCreado.estado,
+      tipoEntrega: pedidoCreado.tipo_entrega,
+      tieneImagenReferencia: tienePrecioPendiente,
     });
 
     return {

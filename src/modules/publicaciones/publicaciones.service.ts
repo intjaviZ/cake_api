@@ -36,6 +36,8 @@ export class PublicacionesService {
       sabor_id: pub.sabor_id,
       sabor_nombre: pub.sabor.nombre,
       precio_base_porcion: Number(pub.precio_base_porcion),
+      porciones: pub.porciones,
+      precio_total: Number(pub.precio_total),
       activa: pub.activa,
       fecha_publicacion: this.formatIsoUtc(pub.fecha_publicacion),
       fecha_actualizacion: this.formatIsoUtc(pub.fecha_actualizacion),
@@ -93,6 +95,23 @@ export class PublicacionesService {
       );
     }
     return Number(precio.toFixed(2));
+  }
+
+  private validatePorciones(porciones: number): number {
+    if (
+      !Number.isInteger(porciones) ||
+      porciones < 10 ||
+      porciones > 100 ||
+      porciones % 10 !== 0
+    ) {
+      throw new AppError(
+        422,
+        'PORCIONES_INVALIDAS',
+        'porciones debe ser múltiplo de 10 entre 10 y 100.',
+        [{ campo: 'porciones', valor_recibido: porciones }]
+      );
+    }
+    return porciones;
   }
 
   private async validateSaborActivo(saborId: number): Promise<void> {
@@ -280,6 +299,8 @@ export class PublicacionesService {
       dto.sabor_id < 1 ||
       typeof dto.precio_base_porcion !== 'number' ||
       !Number.isFinite(dto.precio_base_porcion) ||
+      typeof dto.porciones !== 'number' ||
+      !Number.isFinite(dto.porciones) ||
       typeof dto.imagen_id !== 'number' ||
       !Number.isInteger(dto.imagen_id) ||
       dto.imagen_id < 1
@@ -295,6 +316,8 @@ export class PublicacionesService {
     const titulo = this.validateTitulo(dto.titulo);
     const descripcion = this.validateDescripcion(dto.descripcion);
     const precio = this.validatePrecio(dto.precio_base_porcion);
+    const porciones = this.validatePorciones(dto.porciones);
+    const precioTotal = Number((precio * porciones).toFixed(2));
 
     await this.validateSaborActivo(dto.sabor_id);
     await this.validateImagenParaPublicacion(dto.imagen_id, repostera.id);
@@ -305,6 +328,8 @@ export class PublicacionesService {
       descripcion,
       sabor_id: dto.sabor_id,
       precio_base_porcion: precio,
+      porciones,
+      precio_total: precioTotal,
       imagen_id: dto.imagen_id,
     });
 
@@ -374,6 +399,23 @@ export class PublicacionesService {
       }
       updateData.precio_base_porcion = this.validatePrecio(dto.precio_base_porcion);
       hasChanges = true;
+    }
+
+    if (dto.porciones !== undefined) {
+      if (typeof dto.porciones !== 'number' || !Number.isFinite(dto.porciones)) {
+        throw new AppError(400, 'CUERPO_INVALIDO', 'porciones debe ser numérico.', [
+          { campo: 'porciones', valor_recibido: dto.porciones },
+        ]);
+      }
+      updateData.porciones = this.validatePorciones(dto.porciones);
+      hasChanges = true;
+    }
+
+    if (updateData.precio_base_porcion !== undefined || updateData.porciones !== undefined) {
+      const precioFinal =
+        updateData.precio_base_porcion ?? Number(existente.precio_base_porcion);
+      const porcionesFinal = updateData.porciones ?? existente.porciones;
+      updateData.precio_total = Number((precioFinal * porcionesFinal).toFixed(2));
     }
 
     let oldImagenIdToDelete: number | null = null;

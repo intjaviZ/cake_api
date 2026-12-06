@@ -1,5 +1,5 @@
 // src/modules/notificaciones/notificaciones.types.ts
-import { Rol } from '@prisma/client';
+import { Rol, TipoEntrega } from '@prisma/client';
 
 /** Tipos de notificación definidos en el contrato (sección 11). */
 export type TipoNotificacion =
@@ -22,7 +22,13 @@ export interface NotificacionPayload {
  * Nadie fuera de este módulo depende de Firebase (Inversión de Dependencias).
  */
 export interface INotificacionesService {
-  notificarNuevoPedido(pedidoId: number, pasteleriaId: number, estado: string): Promise<void>;
+  notificarNuevoPedido(
+    pedidoId: number,
+    pasteleriaId: number,
+    estado: string,
+    tipoEntrega: TipoEntrega,
+    tieneImagenReferencia: boolean
+  ): Promise<void>;
   notificarCotizacionLista(pedidoId: number, clienteId: number, totalEstimado: number): Promise<void>;
   notificarCotizacionAceptada(pedidoId: number, pasteleriaId: number): Promise<void>;
   notificarPedidoCancelado(

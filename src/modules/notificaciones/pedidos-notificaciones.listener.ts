@@ -8,7 +8,13 @@ import { INotificacionesService } from './notificaciones.types';
  */
 export function registrarListenersNotificaciones(notificaciones: INotificacionesService): void {
   pedidosEvents.on('pedido.creado', e =>
-    notificaciones.notificarNuevoPedido(e.pedidoId, e.pasteleriaId, e.estado));
+    notificaciones.notificarNuevoPedido(
+      e.pedidoId,
+      e.pasteleriaId,
+      e.estado,
+      e.tipoEntrega,
+      e.tieneImagenReferencia
+    ));
 
   pedidosEvents.on('pedido.cotizado', e =>
     notificaciones.notificarCotizacionLista(e.pedidoId, e.clienteId, e.totalEstimado));

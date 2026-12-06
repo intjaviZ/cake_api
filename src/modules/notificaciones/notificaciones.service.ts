@@ -1,5 +1,5 @@
 // src/modules/notificaciones/notificaciones.service.ts
-import { Rol } from '@prisma/client';
+import { Rol, TipoEntrega } from '@prisma/client';
 import { obtenerMessaging } from '../../config/firebase';
 import { prisma } from '../../config/database';
 import { INotificacionesService, NotificacionPayload } from './notificaciones.types';
@@ -133,11 +133,26 @@ export class NotificacionesService implements INotificacionesService {
   // ─────────────────────────────────────────────────────────────
 
   /** NUEVO_PEDIDO · POST /pedidos · Destinatario: la REPOSTERA de la pastelería del pedido */
-  async notificarNuevoPedido(pedidoId: number, pasteleriaId: number, estado: string): Promise<void> {
+  async notificarNuevoPedido(
+    pedidoId: number,
+    pasteleriaId: number,
+    estado: string,
+    tipoEntrega: TipoEntrega,
+    tieneImagenReferencia: boolean
+  ): Promise<void> {
     const esPendientePrecio = estado === 'PENDIENTE_PRECIO';
-    const body = esPendientePrecio
-      ? 'Un cliente envió un pedido con imagen de referencia. Falta definir el precio.'
-      : 'Un cliente hizo un pedido nuevo.';
+    let body = 'Un cliente hizo un pedido nuevo.';
+
+    if (esPendientePrecio) {
+      if (tieneImagenReferencia && tipoEntrega === TipoEntrega.DOMICILIO) {
+        body =
+          'Un cliente envió un pedido a domicilio con imagen de referencia. Falta definir el precio.';
+      } else if (tipoEntrega === TipoEntrega.DOMICILIO) {
+        body = 'Un cliente envió un pedido con entrega a domicilio. Falta definir el precio.';
+      } else {
+        body = 'Un cliente envió un pedido con imagen de referencia. Falta definir el precio.';
+      }
+    }
 
     await this.ejecutarSeguro('NUEVO_PEDIDO', () =>
       this.enviarAReposteraDePasteleria(pasteleriaId, {

@@ -1,3 +1,4 @@
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import authRoutes from './modules/auth/auth.routes';
@@ -14,6 +15,9 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Landing page pública para registro de pastelerías
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Montaje bajo Base URL /api/v1
 app.use('/api/v1/auth', authRoutes);

@@ -12,6 +12,7 @@ registrarListenersNotificaciones(new NotificacionesService());
 
 app.listen(env.PORT, () => {
   console.log(`Servidor ejecutándose en http://localhost:${env.PORT}/api/v1`);
+  console.log(`Landing de registro disponible en http://localhost:${env.PORT}`);
 
   // Limpieza periódica de imágenes huérfanas con más de 24 horas
   setInterval(() => {

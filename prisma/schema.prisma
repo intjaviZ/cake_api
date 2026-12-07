@@ -35,6 +35,12 @@ enum PlataformaDispositivo {
   ANDROID
 }
 
+enum EstadoContacto {
+  RECIBIDO
+  LEIDO
+  RESPONDIDO
+}
+
 model Pasteleria {
   id             Int           @id @default(autoincrement())
   nombre         String        @unique @db.VarChar(80)
@@ -42,9 +48,10 @@ model Pasteleria {
   activa         Boolean       @default(true)
   fecha_creacion DateTime      @default(now())
 
-  repostera      Usuario?
-  publicaciones  Publicacion[]
-  pedidos        Pedido[]
+  repostera         Usuario?
+  publicaciones     Publicacion[]
+  pedidos           Pedido[]
+  mensajes_contacto MensajeContacto[]
 
   @@index([activa])
   @@map("pastelerias")
@@ -59,10 +66,11 @@ model Usuario {
   rol           Rol                   @default(CLIENTE)
   pasteleria_id Int?                  @unique
 
-  pasteleria    Pasteleria?           @relation(fields: [pasteleria_id], references: [id])
-  pedidos       Pedido[]
-  imagenes      Imagen[]
-  dispositivos  DispositivoUsuario[]
+  pasteleria        Pasteleria?           @relation(fields: [pasteleria_id], references: [id])
+  pedidos           Pedido[]
+  imagenes          Imagen[]
+  dispositivos      DispositivoUsuario[]
+  mensajes_contacto MensajeContacto[]
 
   @@map("usuarios")
 }
@@ -235,4 +243,25 @@ model DispositivoUsuario {
 
   @@index([usuario_id])
   @@map("dispositivos_usuario")
+}
+
+model MensajeContacto {
+  id             Int            @id @default(autoincrement())
+  usuario_id     Int
+  pasteleria_id  Int?
+  nombre         String         @db.VarChar(100)
+  email          String         @db.VarChar(150)
+  telefono       String?        @db.VarChar(20)
+  asunto         String         @db.VarChar(120)
+  mensaje        String         @db.VarChar(1000)
+  estado         EstadoContacto @default(RECIBIDO)
+  fecha_creacion DateTime       @default(now())
+
+  usuario        Usuario        @relation(fields: [usuario_id], references: [id])
+  pasteleria     Pasteleria?    @relation(fields: [pasteleria_id], references: [id])
+
+  @@index([usuario_id])
+  @@index([pasteleria_id])
+  @@index([fecha_creacion])
+  @@map("mensajes_contacto")
 }

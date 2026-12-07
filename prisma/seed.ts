@@ -39,20 +39,39 @@ async function main() {
   });
 
   const passwordHash = await bcrypt.hash('Repostera123', 10);
-  await prisma.usuario.upsert({
-    where: { email: 'repostera@pasteleria.com' },
-    update: {
-      pasteleria_id: pasteleriaPrincipal.id,
-    },
-    create: {
-      nombre: 'Repostera Principal',
-      telefono: '9610000000',
-      email: 'repostera@pasteleria.com',
-      password: passwordHash,
-      rol: Rol.REPOSTERA,
-      pasteleria_id: pasteleriaPrincipal.id,
+  const reposteraExistente = await prisma.usuario.findFirst({
+    where: {
+      OR: [
+        { pasteleria_id: pasteleriaPrincipal.id },
+        { email: 'repostera@pasteleria.com' },
+        { email: 'zandy7805@gmail.com' },
+      ],
     },
   });
+
+  if (reposteraExistente) {
+    await prisma.usuario.update({
+      where: { id: reposteraExistente.id },
+      data: {
+        nombre: 'Repostera Principal',
+        telefono: '9181591102',
+        email: 'zandy7805@gmail.com',
+        rol: Rol.REPOSTERA,
+        pasteleria_id: pasteleriaPrincipal.id,
+      },
+    });
+  } else {
+    await prisma.usuario.create({
+      data: {
+        nombre: 'Repostera Principal',
+        telefono: '9181591102',
+        email: 'zandy7805@gmail.com',
+        password: passwordHash,
+        rol: Rol.REPOSTERA,
+        pasteleria_id: pasteleriaPrincipal.id,
+      },
+    });
+  }
 }
 
 main()
